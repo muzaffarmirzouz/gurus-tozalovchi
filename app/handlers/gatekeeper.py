@@ -3,7 +3,7 @@ belgilangan shaxsiy kanalingizga a'zo bo'lgan odamlar o'z guruhiga
 qo'sha oladi. Aks holda bot avtomatik o'sha guruhdan chiqib ketadi."""
 
 from aiogram import Router
-from aiogram.types import ChatMemberUpdated
+from aiogram.types import ChatMemberUpdated, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramBadRequest
 
@@ -48,12 +48,20 @@ async def on_bot_membership_update(event: ChatMemberUpdated):
     if subscribed:
         return
 
+    channel = REQUIRED_CHANNEL_DEFAULT
+    kb = None
+    if channel.startswith("@"):
+        link = f"https://t.me/{channel.lstrip('@')}"
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="📢 Kanalga o'tish", url=link)]]
+        )
+
     try:
         await event.bot.send_message(
             event.chat.id,
-            f"❗️ Botdan foydalanish uchun avval "
-            f"{REQUIRED_CHANNEL_DEFAULT} kanaliga a'zo bo'ling, "
-            f"so'ng botni qaytadan guruhga qo'shing.",
+            "❗️ Botdan foydalanish uchun avval quyidagi kanalga a'zo bo'ling, "
+            "so'ng botni qaytadan guruhga qo'shing.",
+            reply_markup=kb,
         )
     except TelegramBadRequest:
         pass
