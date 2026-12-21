@@ -81,7 +81,9 @@ async def _moderate(message: Message):
     if message.is_automatic_forward:
         return
     if message.sender_chat is not None and message.sender_chat.id != message.chat.id:
-        # Guruh nomidan emas, boshqa (ulangan) kanal nomidan kelgan xabar
+        # Boshqa kanal nomidan yozilgan xabar (avtomatik nusxa emas) -
+        # bunday xabarlar hammasi o'chiriladi
+        await _safe_delete(message)
         return
 
     if message.from_user is None or message.from_user.is_bot:
