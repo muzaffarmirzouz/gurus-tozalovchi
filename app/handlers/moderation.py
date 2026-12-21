@@ -3,15 +3,16 @@ guruhga yozish uchun majburiy kanalga a'zolikni tekshirish."""
 
 import asyncio
 import logging
+import time
 
 from aiogram import Router, F
-from aiogram.types import Message, ChatMemberUpdated, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import Message, ChatMemberUpdated, InlineKeyboardMarkup, InlineKeyboardButton, ChatPermissions
 from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 from app import database as db
 from app.filters.badwords import contains_bad_word
-from app.filters.links_ads import has_link, looks_like_ad
+from app.filters.links_ads import has_link, has_mention, looks_like_ad
 from app.filters.phone import has_phone_number
 
 router = Router()
@@ -67,6 +68,41 @@ async def _is_group_admin(message: Message) -> bool:
     return member.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR)
 
 
+# Foydalanuvchi bio'si natijasi keshda saqlanadi (har xabarda API chaqirmaslik uchun)
+_bio_cache: dict[int, tuple[float, bool]] = {}
+_BIO_TTL = 3600
+
+
+async def _bio_has_link(bot, user_id: int) -> bool:
+    now = time.time()
+    cached = _bio_cache.get(user_id)
+    if cached and now - cached[0] < _BIO_TTL:
+        return cached[1]
+    try:
+        chat = await bot.get_chat(user_id)
+    except _IGNORABLE as e:
+        # Bio'ni o'qib bo'lmasa, odamni noto'g'ri jazolamaslik uchun o'tkazib yuboramiz
+        log.info("Bio o'qib bo'lmadi (user=%s): %s", user_id, e)
+        return False
+    bio = getattr(chat, "bio", None) or ""
+    result = has_link(bio) or has_mention(bio)
+    _bio_cache[user_id] = (now, result)
+    return result
+
+
+async def _restrict_writing(message: Message):
+    """Foydalanuvchiga guruhda (va izohlarda) yozishni taqiqlaydi."""
+    try:
+        await message.bot.restrict_chat_member(
+            message.chat.id,
+            message.from_user.id,
+            permissions=ChatPermissions(can_send_messages=False),
+        )
+    except _IGNORABLE as e:
+        log.warning("Yozish cheklanmadi (chat=%s, user=%s): %s",
+                    message.chat.id, message.from_user.id, e)
+
+
 async def _is_subscribed(bot, channel: str, user_id: int) -> bool:
     try:
         member = await bot.get_chat_member(channel, user_id)
@@ -116,6 +152,18 @@ async def _moderate(message: Message):
         return
 
     text = message.text or message.caption or ""
+
+    # 0) Bio'sida havola (link yoki @/t.me) bor odam guruhda yoza olmaydi
+    if await _bio_has_link(message.bot, message.from_user.id):
+        await _safe_delete(message)
+        await _restrict_writing(message)
+        await _safe_answer(
+            message,
+            f"🚫 {message.from_user.mention_html()}, bio'ngizda havola borligi sababli "
+            f"guruhda yozish taqiqlandi.",
+            parse_mode="HTML",
+        )
+        return
 
     # 1) Majburiy kanalga a'zolik tekshiruvi
     channel = settings["required_channel"]
