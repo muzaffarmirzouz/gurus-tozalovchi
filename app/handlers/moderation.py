@@ -1,6 +1,7 @@
 """Asosiy moderatsiya: so'kinish, link, reklama filtri va
 guruhga yozish uchun majburiy kanalga a'zolikni tekshirish."""
 
+import asyncio
 import logging
 
 from aiogram import Router, F
@@ -33,12 +34,27 @@ async def _safe_delete(message: Message):
         log.warning("Xabarni o'chirib bo'lmadi (chat=%s): %s", message.chat.id, e)
 
 
+# Ogohlantirishlar guruhda shu vaqtdan keyin avtomatik o'chadi (soniyada)
+_WARNING_TTL = 60
+
+
+async def _delete_later(msg: Message, delay: int):
+    await asyncio.sleep(delay)
+    try:
+        await msg.delete()
+    except _IGNORABLE:
+        pass
+
+
 async def _safe_answer(message: Message, *args, **kwargs):
     try:
-        await message.answer(*args, **kwargs)
+        sent = await message.answer(*args, **kwargs)
     except _IGNORABLE as e:
         # Ogohlantirish yuborilmasa, sababi Railway logida ko'rinsin
         log.warning("Ogohlantirish yuborib bo'lmadi (chat=%s): %s", message.chat.id, e)
+        return
+    # Hamma ko'radi, lekin bir daqiqadan keyin guruhni band qilmasligi uchun o'chadi
+    asyncio.create_task(_delete_later(sent, _WARNING_TTL))
 
 
 async def _is_group_admin(message: Message) -> bool:
@@ -82,8 +98,12 @@ async def _moderate(message: Message):
         return
     if message.sender_chat is not None and message.sender_chat.id != message.chat.id:
         # Boshqa kanal nomidan yozilgan xabar (avtomatik nusxa emas) -
-        # bunday xabarlar hammasi o'chiriladi
+        # bunday xabarlar hammasi o'chiriladi va ogohlantirish qoldiriladi
         await _safe_delete(message)
+        await _safe_answer(
+            message,
+            "🚫 Boshqa kanal nomidan yozilgan xabar o'chirildi.",
+        )
         return
 
     if message.from_user is None or message.from_user.is_bot:
