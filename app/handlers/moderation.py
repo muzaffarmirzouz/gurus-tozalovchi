@@ -1,6 +1,8 @@
 """Asosiy moderatsiya: so'kinish, link, reklama filtri va
 guruhga yozish uchun majburiy kanalga a'zolikni tekshirish."""
 
+import logging
+
 from aiogram import Router, F
 from aiogram.types import Message, ChatMemberUpdated, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.enums import ChatMemberStatus, ChatType
@@ -12,6 +14,7 @@ from app.filters.links_ads import has_link, looks_like_ad
 from app.filters.phone import has_phone_number
 
 router = Router()
+log = logging.getLogger(__name__)
 
 # Bot chatdan chiqarilgan/kirish huquqi bo'lmagan hollarda ham dastur
 # to'xtab qolmasligi (va loglarda keraksiz xatolik chiqmasligi) uchun
@@ -26,15 +29,16 @@ _recent_subscribe_prompt: dict[tuple[int, int], float] = {}
 async def _safe_delete(message: Message):
     try:
         await message.delete()
-    except _IGNORABLE:
-        pass
+    except _IGNORABLE as e:
+        log.warning("Xabarni o'chirib bo'lmadi (chat=%s): %s", message.chat.id, e)
 
 
 async def _safe_answer(message: Message, *args, **kwargs):
     try:
         await message.answer(*args, **kwargs)
-    except _IGNORABLE:
-        pass
+    except _IGNORABLE as e:
+        # Ogohlantirish yuborilmasa, sababi Railway logida ko'rinsin
+        log.warning("Ogohlantirish yuborib bo'lmadi (chat=%s): %s", message.chat.id, e)
 
 
 async def _is_group_admin(message: Message) -> bool:
