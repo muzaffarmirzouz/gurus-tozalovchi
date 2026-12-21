@@ -64,6 +64,17 @@ async def _is_subscribed(bot, channel: str, user_id: int) -> bool:
 
 @router.message(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}))
 async def moderate_message(message: Message):
+    await _moderate(message)
+
+
+@router.edited_message(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}))
+async def moderate_edited_message(message: Message):
+    # Tahrirlangan xabar ham tekshirilishi kerak: odam toza matn yozib,
+    # keyin tahrirlab so'kinish qo'shib qo'ymasligi uchun
+    await _moderate(message)
+
+
+async def _moderate(message: Message):
     # Ulangan kanaldan izoh guruhiga avtomatik tushgan post (channel post
     # discussion guruhga nusxalanganda) - bunday xabarlar filtrlanmasligi
     # kerak, chunki bu kanalning o'z posti, guruh a'zosining yozgani emas.

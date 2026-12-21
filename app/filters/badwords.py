@@ -26,7 +26,7 @@ BASE_BAD_WORDS = [
     "dolbo", "urod", "gnida", "shluha", "shlyuha", "manda",
     "eban", "ebla", "ublyud", "ublyudok", "zalupa", "prostitut",
     # o'zbekcha qo'shimcha (lotin va krill yozilishlari bir xil tekshiriladi)
-    "fohisha", "kaltak", "ahmoq", "lanat",
+    "fohisha", "kaltak", "ahmoq", "lanat", "sukmas", "sukma",
 ]
 
 # Krill -> lotin harflari. Matnning ikkala yozuvi ham bir xil tekshirilishi uchun
