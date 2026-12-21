@@ -12,6 +12,8 @@ from app import database as db
 
 router = Router()
 
+_IGNORABLE = (TelegramBadRequest, TelegramForbiddenError)
+
 # Agar shaxsiy xabar yuborib bo'lmasa, guruhdagi javob shuncha soniyadan
 # so'ng avtomatik o'chib ketadi (boshqa a'zolar uzoq ko'rmasligi uchun)
 _GROUP_FALLBACK_TTL = 20
@@ -30,7 +32,7 @@ async def _require_admin(message: Message) -> bool:
 
     try:
         member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
-    except TelegramBadRequest:
+    except _IGNORABLE:
         await message.answer(
             "Adminligingizni tekshirib bo'lmadi. Iltimos, birozdan so'ng qayta urinib ko'ring."
         )
@@ -47,7 +49,7 @@ async def _hide_command(message: Message):
     o'chiradi (faqat botning javobi ko'rinib qoladi)."""
     try:
         await message.delete()
-    except TelegramBadRequest:
+    except _IGNORABLE:
         pass
 
 
@@ -55,7 +57,7 @@ async def _schedule_delete(message: Message, delay: int):
     await asyncio.sleep(delay)
     try:
         await message.delete()
-    except TelegramBadRequest:
+    except _IGNORABLE:
         pass
 
 
@@ -83,6 +85,18 @@ async def _reply_privately(message: Message, text: str):
         "shaxsiy chatda /start bosing."
     )
     asyncio.create_task(_schedule_delete(sent, _GROUP_FALLBACK_TTL))
+
+
+@router.message(Command("start"), F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}))
+async def cmd_start_group(message: Message):
+    bot_user = await message.bot.get_me()
+    await message.answer(
+        "👋 Salom! Men shu guruhda ishlayapman.\n\n"
+        "Sozlash buyruqlarini shu yerda, guruh ichida yozing: /settings, "
+        "/setchannel, /toggle, /addword va h.k.\n\n"
+        f"To'liq buyruqlar ro'yxati uchun @{bot_user.username} ga shaxsiy "
+        f"xabar yozib, yana bir bor /start bosing."
+    )
 
 
 @router.message(Command("start"), F.chat.type == ChatType.PRIVATE)

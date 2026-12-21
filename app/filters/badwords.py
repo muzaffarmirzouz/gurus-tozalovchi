@@ -24,22 +24,41 @@ BASE_BAD_WORDS = [
     "pizda", "pizdec", "pizdets", "ebat", "ebal", "ebu", "eblan",
     "muda", "mudak", "govno", "chmo", "tvar", "svoloch", "kozel",
     "dolbo", "urod", "gnida", "shluha", "shlyuha", "manda",
+    "eban", "ebla", "ublyud", "ublyudok", "zalupa", "prostitut",
+    # o'zbekcha qo'shimcha (lotin va krill yozilishlari bir xil tekshiriladi)
+    "fohisha", "kaltak", "ahmoq", "lanat",
 ]
+
+# Krill -> lotin harflari. Matnning ikkala yozuvi ham bir xil tekshirilishi uchun
+# so'zlar va matn avval lotinga o'giriladi.
+_CYR_TO_LAT = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "ғ": "g", "д": "d", "е": "e",
+    "ё": "yo", "ж": "j", "з": "z", "и": "i", "й": "y", "к": "k", "қ": "q",
+    "л": "l", "м": "m", "н": "n", "о": "o", "ў": "o", "ө": "o", "п": "p",
+    "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h", "ҳ": "h",
+    "ц": "s", "ч": "ch", "ш": "sh", "щ": "sh", "ъ": "", "ы": "i", "ь": "",
+    "э": "e", "ю": "yu", "я": "ya",
+}
+
+# Lotin yozuvidagi o'xshash belgilar (raqam/simvol bilan almashtirish)
+_LEET = {"0": "o", "3": "e", "1": "i", "@": "a", "$": "s", "5": "s", "7": "t", "8": "b"}
 
 
 def _normalize(text: str) -> str:
-    """Matnni tekshiruv uchun soddalashtiradi: kichik harf, ajratuvchi
-    belgilarni olib tashlash, ba'zi harf almashtirishlarni tenglashtirish."""
+    """Matnni tekshiruv uchun soddalashtiradi:
+    - kichik harfga o'tkazish;
+    - krill harflarni lotinga o'girish (ikkala yozuv bir xil tekshiriladi);
+    - raqam/simvol bilan almashtirishlarni tiklash (0->o, 3->e, @->a ...);
+    - apostrof, bo'shliq, nuqta, emoji va boshqa har qanday belgilarni olib
+      tashlash ("s.u.k.a", "с у к а", "s-u-k-a" -> "suka");
+    - bir xil harflarning takrorlanishini qisqartirish ("sukkkaaa" -> "suka")."""
     text = text.lower()
-    # harflar orasiga qo'yilgan nuqta/tire/pastki chiziq/bo'shliq kabi
-    # "b.l.y.a" -> "blya" ko'rinishidagi urinishlarni bartaraf etish
-    text = re.sub(r"[\s._\-*+]{1,3}(?=[a-zа-яёʻʼ0-9])", "", text)
-    replacements = {
-        "0": "o", "3": "e", "4": "ch", "1": "i", "@": "a", "$": "s",
-        "ё": "e", "й": "i", "щ": "sh", "ц": "s",
-    }
-    for src, dst in replacements.items():
-        text = text.replace(src, dst)
+    text = "".join(_CYR_TO_LAT.get(ch, ch) for ch in text)
+    text = "".join(_LEET.get(ch, ch) for ch in text)
+    # harf va raqam bo'lmagan barcha belgilarni olib tashlaymiz
+    text = re.sub(r"[^a-z0-9]", "", text)
+    # 3+ takrorlangan harfni bittaga tushiramiz
+    text = re.sub(r"(.)\1{2,}", r"\1", text)
     return text
 
 
@@ -51,6 +70,6 @@ def contains_bad_word(text: str, extra_words: list[str] | None = None) -> str | 
     words = list(BASE_BAD_WORDS) + [w.lower() for w in (extra_words or [])]
     for word in words:
         w_norm = _normalize(word)
-        if w_norm and w_norm in normalized:
+        if len(w_norm) >= 3 and w_norm in normalized:
             return word
     return None

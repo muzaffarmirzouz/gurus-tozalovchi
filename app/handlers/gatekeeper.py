@@ -5,18 +5,20 @@ qo'sha oladi. Aks holda bot avtomatik o'sha guruhdan chiqib ketadi."""
 from aiogram import Router
 from aiogram.types import ChatMemberUpdated, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.enums import ChatMemberStatus, ChatType
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 from app.config import REQUIRED_CHANNEL_DEFAULT
 
 router = Router()
+
+_IGNORABLE = (TelegramBadRequest, TelegramForbiddenError)
 
 
 async def _is_subscribed(bot, channel: str, user_id: int) -> bool:
     try:
         member = await bot.get_chat_member(channel, user_id)
         return member.status not in (ChatMemberStatus.LEFT, ChatMemberStatus.KICKED)
-    except TelegramBadRequest:
+    except _IGNORABLE:
         # Bot kanalga admin qilib qo'shilmagan yoki kanal noto'g'ri bo'lsa,
         # tekshiruvni bloklamaslik uchun o'tkazib yuboramiz
         return True
@@ -63,10 +65,10 @@ async def on_bot_membership_update(event: ChatMemberUpdated):
             "so'ng botni qaytadan guruhga qo'shing.",
             reply_markup=kb,
         )
-    except TelegramBadRequest:
+    except _IGNORABLE:
         pass
 
     try:
         await event.bot.leave_chat(event.chat.id)
-    except TelegramBadRequest:
+    except _IGNORABLE:
         pass

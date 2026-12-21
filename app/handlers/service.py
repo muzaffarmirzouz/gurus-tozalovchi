@@ -4,16 +4,20 @@ a'zolaridan yashirish uchun avtomatik o'chiradi."""
 
 from aiogram import Router, F
 from aiogram.types import Message
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 router = Router()
+
+# Bot chatdan chiqarilgan/kirish huquqi bo'lmagan hollarda ham
+# dastur to'xtab qolmasligi uchun ikkala xatolikni ham e'tiborsiz qoldiramiz
+_IGNORABLE = (TelegramBadRequest, TelegramForbiddenError)
 
 
 @router.message(F.new_chat_members)
 async def hide_join_message(message: Message):
     try:
         await message.delete()
-    except TelegramBadRequest:
+    except _IGNORABLE:
         pass
 
 
@@ -21,5 +25,5 @@ async def hide_join_message(message: Message):
 async def hide_left_message(message: Message):
     try:
         await message.delete()
-    except TelegramBadRequest:
+    except _IGNORABLE:
         pass
