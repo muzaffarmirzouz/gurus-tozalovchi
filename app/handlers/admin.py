@@ -4,7 +4,7 @@ import asyncio
 
 from aiogram import Router, F
 from aiogram.filters import Command, CommandObject
-from aiogram.types import Message
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
@@ -121,7 +121,11 @@ async def cmd_start(message: Message):
         "— telefon raqami yozilgan yoki ulashilgan xabarlarni o'chiradi\n\n"
         "Diqqat: majburiy a'zolik ishlashi uchun meni kanalingizga ham "
         "ADMIN qilib qo'shishingiz kerak. Va shaxsiy javoblarni olish uchun "
-        "hoziroq shu yerga /start bosganingiz kifoya."
+        "hoziroq shu yerga /start bosganingiz kifoya.\n\n"
+        "⚙️ Guruhlaringizni shu yerdan, tugmalar orqali sozlash: /panel",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="⚙️ Guruhlarimni sozlash", callback_data="p:list")
+        ]]),
     )
 
 

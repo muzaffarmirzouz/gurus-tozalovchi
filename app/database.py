@@ -28,6 +28,15 @@ async def init_db():
         await _db.execute("ALTER TABLE chats ADD COLUMN filter_phone INTEGER NOT NULL DEFAULT 1")
     except Exception:
         pass  # ustun allaqachon mavjud
+    # Shaxsiy chatdagi sozlash menyusi uchun guruh nomi va holati
+    for ddl in (
+        "ALTER TABLE chats ADD COLUMN title TEXT",
+        "ALTER TABLE chats ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+    ):
+        try:
+            await _db.execute(ddl)
+        except Exception:
+            pass
     await _db.execute(
         """
         CREATE TABLE IF NOT EXISTS admins (
@@ -157,3 +166,24 @@ async def get_custom_words(chat_id: int) -> list[str]:
     )
     rows = await cur.fetchall()
     return [r[0] for r in rows]
+
+
+async def remember_chat(chat_id: int, title: str | None):
+    """Bot ishlayotgan guruhni (nomi bilan) eslab qoladi."""
+    await ensure_chat(chat_id)
+    await db().execute(
+        "UPDATE chats SET title = COALESCE(?, title), active = 1 WHERE chat_id = ?",
+        (title, chat_id),
+    )
+    await db().commit()
+
+
+async def forget_chat(chat_id: int):
+    """Bot guruhdan chiqarilganda uni menyudan yashiradi (sozlamalar saqlanadi)."""
+    await db().execute("UPDATE chats SET active = 0 WHERE chat_id = ?", (chat_id,))
+    await db().commit()
+
+
+async def list_active_chats() -> list[tuple[int, str | None]]:
+    cur = await db().execute("SELECT chat_id, title FROM chats WHERE active = 1")
+    return [(r[0], r[1]) for r in await cur.fetchall()]

@@ -11,6 +11,7 @@ from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 from app import database as db
+from app.handlers.panel import track_chat
 from app.filters.badwords import contains_bad_word
 from app.filters.links_ads import has_link, has_mention, looks_like_ad
 from app.filters.phone import has_phone_number
@@ -127,6 +128,7 @@ async def moderate_edited_message(message: Message):
 
 
 async def _moderate(message: Message):
+    await track_chat(message.chat)
     # Ulangan kanaldan izoh guruhiga avtomatik tushgan post (channel post
     # discussion guruhga nusxalanganda) - bunday xabarlar filtrlanmasligi
     # kerak, chunki bu kanalning o'z posti, guruh a'zosining yozgani emas.

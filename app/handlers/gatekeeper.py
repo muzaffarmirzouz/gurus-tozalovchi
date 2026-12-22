@@ -8,6 +8,7 @@ from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 from app.config import REQUIRED_CHANNEL_DEFAULT
+from app.handlers.panel import track_chat, untrack_chat
 
 router = Router()
 
@@ -32,22 +33,27 @@ async def on_bot_membership_update(event: ChatMemberUpdated):
     old = event.old_chat_member
     new = event.new_chat_member
 
+    # Bot guruhdan chiqarilsa - shaxsiy menyudan yashiramiz
+    if new.status in (ChatMemberStatus.LEFT, ChatMemberStatus.KICKED):
+        await untrack_chat(event.chat.id)
+        return
+
     just_added = (
         old.status in (ChatMemberStatus.LEFT, ChatMemberStatus.KICKED)
         and new.status in (ChatMemberStatus.MEMBER, ChatMemberStatus.ADMINISTRATOR)
     )
     if not just_added:
+        # Masalan, botga admin huquqi berildi - guruh nomini yangilab qo'yamiz
+        await track_chat(event.chat)
         return
-
-    if not REQUIRED_CHANNEL_DEFAULT:
-        return  # global kanal sozlanmagan bo'lsa, tekshiruvsiz ishlayveradi
 
     adder = event.from_user
-    if adder is None:
-        return
-
-    subscribed = await _is_subscribed(event.bot, REQUIRED_CHANNEL_DEFAULT, adder.id)
-    if subscribed:
+    if (
+        not REQUIRED_CHANNEL_DEFAULT  # global kanal sozlanmagan - tekshiruvsiz
+        or adder is None
+        or await _is_subscribed(event.bot, REQUIRED_CHANNEL_DEFAULT, adder.id)
+    ):
+        await track_chat(event.chat)
         return
 
     channel = REQUIRED_CHANNEL_DEFAULT
